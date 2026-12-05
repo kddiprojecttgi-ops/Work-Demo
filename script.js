@@ -27,11 +27,11 @@ class TruckRecordService {
 
     // Local fallback sample delivery records
     this.defaultRecords = [
-      { id: 1, date: '2026-01-20', truckNumber: 'TRK-101', owner: 'Apex Logistics', warehouseNumber: 'WH-Alpha' },
-      { id: 2, date: '2026-02-05', truckNumber: 'TRK-202', owner: 'Horizon Transport', warehouseNumber: 'WH-Beta' },
-      { id: 3, date: '2026-03-12', truckNumber: 'TRK-101', owner: 'Apex Logistics', warehouseNumber: 'WH-Gamma' },
-      { id: 4, date: '2026-05-18', truckNumber: 'TRK-303', owner: 'Swift Haulers', warehouseNumber: 'WH-Alpha' },
-      { id: 5, date: '2026-06-01', truckNumber: 'TRK-404', owner: 'BlueSky Cargo', warehouseNumber: 'WH-Delta' }
+      { id: 1, date: '2026-01-20', truckNumber: 'TRK-101', owner: 'Apex Logistics', warehouseNumber: 'WH-Alpha', remark: '' },
+      { id: 2, date: '2026-02-05', truckNumber: 'TRK-202', owner: 'Horizon Transport', warehouseNumber: 'WH-Beta', remark: '' },
+      { id: 3, date: '2026-03-12', truckNumber: 'TRK-101', owner: 'Apex Logistics', warehouseNumber: 'WH-Gamma', remark: '' },
+      { id: 4, date: '2026-05-18', truckNumber: 'TRK-303', owner: 'Swift Haulers', warehouseNumber: 'WH-Alpha', remark: '' },
+      { id: 5, date: '2026-06-01', truckNumber: 'TRK-404', owner: 'BlueSky Cargo', warehouseNumber: 'WH-Delta', remark: '' }
     ];
 
     this._initLocalStorage();
@@ -152,7 +152,8 @@ class TruckRecordService {
         date: record.date,
         truckNumber: record.truck_number,
         owner: record.owner,
-        warehouseNumber: record.warehouse_number
+        warehouseNumber: record.warehouse_number,
+        remark: record.remark || ''
       }));
     } else {
       const data = localStorage.getItem(this.STORAGE_RECORDS_KEY);
@@ -163,6 +164,7 @@ class TruckRecordService {
   // Add new record
   async createRecord(recordData) {
     await this._delay();
+    const remarkVal = (recordData.remark || '').trim();
     if (this.mode === 'supabase') {
       const { data, error } = await supabaseClient
         .from('truck_records')
@@ -170,13 +172,17 @@ class TruckRecordService {
           date: recordData.date,
           truck_number: recordData.truckNumber,
           owner: recordData.owner,
-          warehouse_number: recordData.warehouseNumber
+          warehouse_number: recordData.warehouseNumber,
+          remark: remarkVal
         }])
         .select()
         .single();
 
       if (error) {
         console.error('createRecord on Supabase failed:', error);
+        if (error.code === '42703' || error.code === 'PGRST204' || (error.message && error.message.toLowerCase().includes('remark'))) {
+          throw new Error("Missing 'remark' column in Supabase truck_records table. Please run the updated SQL migration script.");
+        }
         throw error;
       }
 
@@ -185,7 +191,8 @@ class TruckRecordService {
         date: data.date,
         truckNumber: data.truck_number,
         owner: data.owner,
-        warehouseNumber: data.warehouse_number
+        warehouseNumber: data.warehouse_number,
+        remark: data.remark || ''
       };
     } else {
       const records = await this.getRecords();
@@ -196,7 +203,8 @@ class TruckRecordService {
         date: recordData.date,
         truckNumber: recordData.truckNumber,
         owner: recordData.owner,
-        warehouseNumber: recordData.warehouseNumber
+        warehouseNumber: recordData.warehouseNumber,
+        remark: remarkVal
       };
       
       records.push(newRecord);
@@ -208,6 +216,7 @@ class TruckRecordService {
   // Update existing record
   async updateRecord(id, recordData) {
     await this._delay();
+    const remarkVal = (recordData.remark || '').trim();
     if (this.mode === 'supabase') {
       const { data, error } = await supabaseClient
         .from('truck_records')
@@ -215,7 +224,8 @@ class TruckRecordService {
           date: recordData.date,
           truck_number: recordData.truckNumber,
           owner: recordData.owner,
-          warehouse_number: recordData.warehouseNumber
+          warehouse_number: recordData.warehouseNumber,
+          remark: remarkVal
         })
         .eq('id', id)
         .select()
@@ -223,6 +233,9 @@ class TruckRecordService {
 
       if (error) {
         console.error('updateRecord on Supabase failed:', error);
+        if (error.code === '42703' || error.code === 'PGRST204' || (error.message && error.message.toLowerCase().includes('remark'))) {
+          throw new Error("Missing 'remark' column in Supabase truck_records table. Please run the updated SQL migration script.");
+        }
         throw error;
       }
 
@@ -231,7 +244,8 @@ class TruckRecordService {
         date: data.date,
         truckNumber: data.truck_number,
         owner: data.owner,
-        warehouseNumber: data.warehouse_number
+        warehouseNumber: data.warehouse_number,
+        remark: data.remark || ''
       };
     } else {
       const records = await this.getRecords();
@@ -246,7 +260,8 @@ class TruckRecordService {
         date: recordData.date,
         truckNumber: recordData.truckNumber,
         owner: recordData.owner,
-        warehouseNumber: recordData.warehouseNumber
+        warehouseNumber: recordData.warehouseNumber,
+        remark: remarkVal
       };
 
       localStorage.setItem(this.STORAGE_RECORDS_KEY, JSON.stringify(records));
@@ -462,7 +477,8 @@ const filters = {
   endDate: '',
   truckNumber: '',
   owner: '',
-  warehouseNumber: ''
+  warehouseNumber: '',
+  remark: ''
 };
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -500,6 +516,7 @@ const DOM = {
   truckSelect: document.getElementById('record-truck-select'),
   ownerSelect: document.getElementById('record-owner-select'),
   whSelect: document.getElementById('record-wh-select'),
+  recordRemark: document.getElementById('record-remark'),
   submitBtn: document.getElementById('submit-record-btn'),
   cancelEditBtn: document.getElementById('cancel-edit-btn'),
 
@@ -510,6 +527,7 @@ const DOM = {
   filterTruckSelect: document.getElementById('filter-truck'),
   filterOwnerSelect: document.getElementById('filter-owner'),
   filterWhSelect: document.getElementById('filter-wh'),
+  filterRemarkInput: document.getElementById('filter-remark'),
   clearFiltersBtn: document.getElementById('clear-filters-btn'),
   printPdfBtn: document.getElementById('print-pdf-btn'),
 
@@ -761,6 +779,15 @@ function updateStatistics(visibleRecords) {
   DOM.statUniqueTrucks.textContent = activeTruckNumbers.size;
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // Main Table Drawing Loops
 function renderRecordsTable() {
   DOM.tableBody.innerHTML = '';
@@ -820,6 +847,15 @@ function renderRecordsTable() {
       }
     }
 
+    // 6. Remark
+    if (filters.remark) {
+      const remarkVal = (record.remark || '').toLowerCase();
+      if (!remarkVal.includes(filters.remark.toLowerCase())) {
+        sequentialNo++;
+        return false;
+      }
+    }
+
     record.renderedNo = sequentialNo;
     sequentialNo++;
     return true;
@@ -843,20 +879,26 @@ function renderRecordsTable() {
       tr.classList.add('editing-row');
     }
 
+    const remarkText = (record.remark || '').trim();
+    const remarkCellHtml = remarkText
+      ? `<span class="text-slate-700 text-sm break-words">${escapeHtml(remarkText)}</span>`
+      : `<span class="text-slate-300 text-xs select-none">—</span>`;
+
     tr.innerHTML = `
       <td class="px-6 py-4.5 font-semibold text-slate-900 text-sm whitespace-nowrap text-center">${record.renderedNo}</td>
       <td class="px-6 py-4.5 text-slate-800 text-sm font-medium whitespace-nowrap">${displayFriendlyDate(record.date)}</td>
       <td class="px-6 py-4.5 text-slate-900 text-sm font-semibold whitespace-nowrap">
         <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-mono font-bold tracking-tight">
-          ${record.truckNumber}
+          ${escapeHtml(record.truckNumber)}
         </span>
       </td>
-      <td class="px-6 py-4.5 text-slate-600 text-sm whitespace-nowrap">${record.owner}</td>
+      <td class="px-6 py-4.5 text-slate-600 text-sm whitespace-nowrap">${escapeHtml(record.owner)}</td>
       <td class="px-6 py-4.5 text-slate-700 text-sm whitespace-nowrap">
         <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 text-xs font-mono font-medium">
-          ${record.warehouseNumber}
+          ${escapeHtml(record.warehouseNumber)}
         </span>
       </td>
+      <td class="px-6 py-4.5 max-w-xs">${remarkCellHtml}</td>
       <td class="px-6 py-4.5 whitespace-nowrap text-right text-xs font-medium">
         <div class="inline-flex items-center gap-1.5">
           <button 
@@ -899,6 +941,7 @@ function renderRecordsTable() {
 function resetUpperForm() {
   editingRecordId = null;
   DOM.recordForm.reset();
+  if (DOM.recordRemark) DOM.recordRemark.value = '';
   
   const today = new Date();
   const yyyy = today.getFullYear();
@@ -935,6 +978,7 @@ function initiateEditRecord(record) {
   DOM.truckSelect.value = record.truckNumber;
   DOM.ownerSelect.value = record.owner;
   DOM.whSelect.value = record.warehouseNumber;
+  if (DOM.recordRemark) DOM.recordRemark.value = record.remark || '';
 
   DOM.formTitle.innerHTML = t('formTitleEditHtml', { no: record.renderedNo });
   DOM.submitBtn.innerHTML = `
@@ -984,6 +1028,7 @@ function setupFiltersHandlers() {
     filters.truckNumber = DOM.filterTruckSelect ? DOM.filterTruckSelect.value : "";
     filters.owner = DOM.filterOwnerSelect ? DOM.filterOwnerSelect.value : "";
     filters.warehouseNumber = DOM.filterWhSelect ? DOM.filterWhSelect.value : "";
+    filters.remark = DOM.filterRemarkInput ? DOM.filterRemarkInput.value.trim() : "";
     
     renderRecordsTable();
   };
@@ -994,6 +1039,7 @@ function setupFiltersHandlers() {
   if (DOM.filterTruckSelect) DOM.filterTruckSelect.addEventListener('change', triggerFilters);
   if (DOM.filterOwnerSelect) DOM.filterOwnerSelect.addEventListener('change', triggerFilters);
   if (DOM.filterWhSelect) DOM.filterWhSelect.addEventListener('change', triggerFilters);
+  if (DOM.filterRemarkInput) DOM.filterRemarkInput.addEventListener('input', triggerFilters);
 
   DOM.clearFiltersBtn.addEventListener('click', () => {
     DOM.filterNoInput.value = '';
@@ -1002,6 +1048,7 @@ function setupFiltersHandlers() {
     if (DOM.filterTruckSelect) DOM.filterTruckSelect.value = '';
     if (DOM.filterOwnerSelect) DOM.filterOwnerSelect.value = '';
     if (DOM.filterWhSelect) DOM.filterWhSelect.value = '';
+    if (DOM.filterRemarkInput) DOM.filterRemarkInput.value = '';
 
     filters.no = '';
     filters.startDate = '';
@@ -1009,6 +1056,7 @@ function setupFiltersHandlers() {
     filters.truckNumber = '';
     filters.owner = '';
     filters.warehouseNumber = '';
+    filters.remark = '';
 
     renderRecordsTable();
     showToast(t('toastFiltersCleared'), 'info');
@@ -1065,7 +1113,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         date: DOM.recordDate.value,
         truckNumber: DOM.truckSelect.value,
         owner: DOM.ownerSelect.value,
-        warehouseNumber: DOM.whSelect.value
+        warehouseNumber: DOM.whSelect.value,
+        remark: DOM.recordRemark ? DOM.recordRemark.value.trim() : ''
       };
 
       if (!recordData.date || !recordData.truckNumber || !recordData.owner || !recordData.warehouseNumber) {

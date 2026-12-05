@@ -162,16 +162,20 @@ CREATE TABLE IF NOT EXISTS truck_records (
   truck_number TEXT NOT NULL,
   owner TEXT NOT NULL,
   warehouse_number TEXT NOT NULL,
+  remark TEXT DEFAULT '',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Ensure remark column exists for existing installations
+ALTER TABLE truck_records ADD COLUMN IF NOT EXISTS remark TEXT DEFAULT '';
+
 -- Seed initial sample delivery logs
-INSERT INTO truck_records (date, truck_number, owner, warehouse_number) VALUES
-  ('2026-01-20', 'TRK-101', 'Apex Logistics', 'WH-Alpha'),
-  ('2026-02-05', 'TRK-202', 'Horizon Transport', 'WH-Beta'),
-  ('2026-03-12', 'TRK-101', 'Apex Logistics', 'WH-Gamma'),
-  ('2026-05-18', 'TRK-303', 'Swift Haulers', 'WH-Alpha'),
-  ('2026-06-01', 'TRK-404', 'BlueSky Cargo', 'WH-Delta');
+INSERT INTO truck_records (date, truck_number, owner, warehouse_number, remark) VALUES
+  ('2026-01-20', 'TRK-101', 'Apex Logistics', 'WH-Alpha', ''),
+  ('2026-02-05', 'TRK-202', 'Horizon Transport', 'WH-Beta', ''),
+  ('2026-03-12', 'TRK-101', 'Apex Logistics', 'WH-Gamma', ''),
+  ('2026-05-18', 'TRK-303', 'Swift Haulers', 'WH-Alpha', ''),
+  ('2026-06-01', 'TRK-404', 'BlueSky Cargo', 'WH-Delta', '');
 
 -- Disable Row Level Security (RLS) for sandbox development
 ALTER TABLE truck_options DISABLE ROW LEVEL SECURITY;
@@ -270,6 +274,24 @@ ALTER TABLE truck_records DISABLE ROW LEVEL SECURITY;
               </select>
             </div>
 
+            <!-- Field 5: Optional Remark Textbox -->
+            <div class="flex flex-col gap-1.5 md:col-span-4" id="input-remark-container">
+              <div class="flex items-center gap-1.5">
+                <label class="text-xs font-semibold text-slate-600 uppercase tracking-widest pointer-events-none" for="record-remark" id="lbl-record-remark" data-i18n="lblRemark">
+                  Remark
+                </label>
+                <span class="text-[11px] font-medium text-slate-400" data-i18n="lblOptionalTag">(Optional)</span>
+              </div>
+              <input 
+                type="text" 
+                id="record-remark" 
+                name="remark"
+                placeholder="Optional notes or delivery remarks..."
+                data-i18n-placeholder="placeholderRemark"
+                class="glass-input w-full font-normal text-slate-800 placeholder:text-slate-400" 
+              />
+            </div>
+
           </div>
 
           <!-- Form Control Actions -->
@@ -360,6 +382,7 @@ ALTER TABLE truck_records DISABLE ROW LEVEL SECURITY;
                 <th scope="col" class="px-6 py-3.5 font-bold text-slate-600" id="th-truck-number" data-i18n="colTruckNum">Truck Num</th>
                 <th scope="col" class="px-6 py-3.5 font-bold text-slate-600" id="th-owner" data-i18n="colOwner">Owner</th>
                 <th scope="col" class="px-6 py-3.5 font-bold text-slate-600 w-44" id="th-warehouse" data-i18n="colWarehouseNo">Warehouse No</th>
+                <th scope="col" class="px-6 py-3.5 font-bold text-slate-600 min-w-[11rem]" id="th-remark" data-i18n="colRemark">Remark</th>
                 <th scope="col" class="px-6 py-3.5 font-bold text-slate-600 text-right w-44" id="th-actions" data-i18n="colOperations">Operations</th>
               </tr>
 
@@ -434,7 +457,18 @@ ALTER TABLE truck_records DISABLE ROW LEVEL SECURITY;
                   </select>
                 </td>
 
-                <!-- Column 6 Filter: Non-editable / Clear Indicator spacer -->
+                <!-- Column 6 Filter: Remark Search -->
+                <td class="px-3 py-2" id="filter-remark-cell">
+                  <input 
+                    type="text" 
+                    id="filter-remark" 
+                    placeholder="Search remark..." 
+                    data-i18n-placeholder="filterRemarkPlaceholder"
+                    class="glass-input py-1 px-2 w-full text-xs text-slate-800 placeholder-slate-400 bg-white" 
+                  />
+                </td>
+
+                <!-- Column 7 Filter: Non-editable / Clear Indicator spacer -->
                 <td class="px-6 py-2 text-right" id="filter-actions-cell">
                   <span class="text-[0.68rem] text-slate-400 font-mono italic select-none" id="lbl-filtering-indicator" data-i18n="filterActiveIndicator">Filters active</span>
                 </td>
