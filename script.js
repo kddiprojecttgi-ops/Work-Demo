@@ -139,7 +139,8 @@ class TruckRecordService {
       const { data, error } = await supabaseClient
         .from('truck_records')
         .select('*')
-        .order('id', { ascending: true });
+        .order('date', { ascending: false })
+        .order('id', { ascending: false });
 
       if (error) {
         console.error('getRecords from Supabase error:', error);
@@ -157,7 +158,13 @@ class TruckRecordService {
       }));
     } else {
       const data = localStorage.getItem(this.STORAGE_RECORDS_KEY);
-      return data ? JSON.parse(data) : [];
+      const parsed = data ? JSON.parse(data) : [];
+      return parsed.sort((a, b) => {
+        const dateA = a.date || '';
+        const dateB = b.date || '';
+        if (dateB !== dateA) return dateB.localeCompare(dateA);
+        return (b.id || 0) - (a.id || 0);
+      });
     }
   }
 
@@ -793,7 +800,14 @@ function renderRecordsTable() {
   DOM.tableBody.innerHTML = '';
   let sequentialNo = 1;
 
-  const filtered = allRecords.filter(record => {
+  const sortedRecords = [...allRecords].sort((a, b) => {
+    const dateA = a.date || '';
+    const dateB = b.date || '';
+    if (dateB !== dateA) return dateB.localeCompare(dateA);
+    return (b.id || 0) - (a.id || 0);
+  });
+
+  const filtered = sortedRecords.filter(record => {
     // 1. "No" Filter
     if (filters.no) {
       const matchNo = sequentialNo.toString();
